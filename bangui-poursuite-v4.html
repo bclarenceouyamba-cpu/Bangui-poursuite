@@ -1,0 +1,1095 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Bangui Poursuite 3D — Clarence</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; -webkit-user-select: none; }
+    body { overflow: hidden; background: #1a120b; font-family: 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; color: #fff; }
+    #game-container { position: fixed; inset: 0; }
+
+    #hud {
+      position: fixed; top: 0; left: 0; right: 0; padding: 14px 18px;
+      display: flex; justify-content: space-between; align-items: flex-start;
+      pointer-events: none; z-index: 10;
+    }
+    .hud-box {
+      background: rgba(15, 12, 10, 0.72); backdrop-filter: blur(6px);
+      border: 1px solid rgba(255, 255, 255, 0.15); border-radius: 12px;
+      padding: 10px 14px; min-width: 145px;
+    }
+    .hud-title { font-size: 11px; text-transform: uppercase; letter-spacing: 1px; color: #f5b041; font-weight: 700; }
+    .hud-val { font-size: 18px; font-weight: 800; margin-top: 2px; }
+    .bar-wrap { width: 100%; height: 8px; background: rgba(255,255,255,0.15); border-radius: 99px; overflow: hidden; margin-top: 6px; }
+    .bar-fill { height: 100%; transition: width 0.2s ease; }
+    #ammo-bar { background: #3498db; width: 0%; }
+    #hp-bar { background: #2ecc71; width: 100%; }
+
+    #sound-toggle {
+      pointer-events: auto; background: rgba(15, 12, 10, 0.72);
+      border: 1px solid rgba(255, 255, 255, 0.25); color: #fff;
+      border-radius: 99px; padding: 8px 14px; font-size: 13px; font-weight: 700;
+      cursor: pointer; backdrop-filter: blur(6px);
+    }
+
+    #district-banner {
+      position: fixed; top: 82px; left: 50%; transform: translateX(-50%);
+      background: linear-gradient(90deg, transparent, rgba(0,0,0,0.8), transparent);
+      padding: 6px 32px; font-size: 15px; font-weight: 800; letter-spacing: 2px;
+      text-transform: uppercase; color: #f1c40f; pointer-events: none; z-index: 9;
+      text-shadow: 0 2px 6px rgba(0,0,0,0.9);
+    }
+
+    #dialogue-box {
+      position: fixed; bottom: 110px; left: 50%; transform: translateX(-50%);
+      background: rgba(10, 10, 12, 0.88); border-left: 4px solid #f39c12;
+      padding: 12px 18px; border-radius: 10px; max-width: 90%; width: 420px;
+      z-index: 15; opacity: 0; transition: opacity 0.25s ease; pointer-events: none;
+      box-shadow: 0 8px 25px rgba(0,0,0,0.6);
+    }
+    #dialogue-box.show { opacity: 1; }
+    #dialogue-speaker { font-weight: 800; font-size: 13px; color: #f39c12; text-transform: uppercase; }
+    #dialogue-text { font-size: 15px; margin-top: 4px; line-height: 1.35; }
+
+    #shoot-btn {
+      position: fixed; bottom: 26px; right: 24px; width: 78px; height: 78px;
+      border-radius: 50%; border: 3px solid #fff;
+      background: radial-gradient(circle, #e74c3c, #922b21);
+      color: #fff; font-weight: 900; font-size: 14px; letter-spacing: 1px;
+      box-shadow: 0 6px 20px rgba(231, 76, 60, 0.6); z-index: 20;
+      display: none; align-items: center; justify-content: center; cursor: pointer;
+    }
+    #shoot-btn:active { transform: scale(0.92); }
+
+    .overlay {
+      position: fixed; inset: 0; background: rgba(10, 8, 6, 0.88);
+      backdrop-filter: blur(8px); display: flex; flex-direction: column;
+      align-items: center; justify-content: center; text-align: center;
+      padding: 24px; z-index: 30;
+    }
+    .overlay.hidden { display: none; }
+    .overlay h1 { font-size: 26px; color: #f1c40f; text-transform: uppercase; letter-spacing: 1.5px; margin-bottom: 10px; }
+    .overlay p { max-width: 480px; color: #e0d6cc; font-size: 15px; line-height: 1.5; margin-bottom: 18px; }
+    .btn {
+      background: #f39c12; color: #111; border: none; padding: 14px 32px;
+      font-size: 16px; font-weight: 800; border-radius: 99px; cursor: pointer;
+      text-transform: uppercase; letter-spacing: 1px; box-shadow: 0 4px 15px rgba(243, 156, 18, 0.4);
+    }
+    .btn:active { transform: scale(0.96); }
+
+    #leaderboard-box {
+      background: rgba(255, 255, 255, 0.06); border: 1px solid rgba(255, 255, 255, 0.15);
+      border-radius: 12px; padding: 14px 18px; width: 100%; max-width: 380px;
+      margin-bottom: 20px; text-align: left;
+    }
+    #leaderboard-box h3 {
+      font-size: 13px; text-transform: uppercase; color: #f5b041;
+      letter-spacing: 1px; margin-bottom: 8px; text-align: center;
+    }
+    .score-row {
+      display: flex; justify-content: space-between; padding: 6px 4px;
+      border-bottom: 1px solid rgba(255,255,255,0.08); font-size: 14px;
+    }
+    .score-row:last-child { border-bottom: none; }
+    .score-rank { font-weight: 800; color: #f1c40f; margin-right: 8px; }
+
+    #controls-hint {
+      position: fixed; bottom: 16px; left: 18px; font-size: 12px; color: rgba(255,255,255,0.65);
+      pointer-events: none; z-index: 10;
+    }
+    @media (max-width: 700px) {
+      #controls-hint { right: 118px; bottom: 30px; }
+    }
+  </style>
+</head>
+<body>
+
+<div id="game-container"></div>
+
+<div id="hud">
+  <div class="hud-box">
+    <div class="hud-title" id="phase-label">PHASE 1 : POURSUITE</div>
+    <div class="hud-val" id="target-count">Cibles : 0 / 8</div>
+    <div style="font-size:12px; color:#ccc; margin-top:4px;">Distance : <span id="dist-val">0</span> m</div>
+  </div>
+
+  <button id="sound-toggle">Son : ON</button>
+
+  <div class="hud-box" style="text-align:right;">
+    <div class="hud-title" id="gauge-title">MUNITIONS</div>
+    <div class="hud-val" id="gauge-val">0 %</div>
+    <div class="bar-wrap"><div class="bar-fill" id="ammo-bar"></div></div>
+    <div class="bar-wrap" id="hp-wrap" style="display:none;"><div class="bar-fill" id="hp-bar"></div></div>
+  </div>
+</div>
+
+<div id="district-banner">QUARTIER : GOLF — BANGUI</div>
+
+<div id="dialogue-box">
+  <div id="dialogue-speaker">Clarence</div>
+  <div id="dialogue-text">Qu'est-ce que vous foutez ici, bande de délinquants ?!</div>
+</div>
+
+<button id="shoot-btn">TIRER</button>
+<div id="controls-hint">Glisse (ou Flèches) : Gauche, Droite, Sauter, Glisser | Espace / Bouton : Tirer</div>
+
+<div class="overlay" id="start-screen">
+  <h1>Bangui La Coquette — Poursuite</h1>
+  <p>
+    <strong>Ville de Bangui.</strong> Nabil, Yang-Man, Gliford, Yakaï, Othi, Dops, Lu-mirant et Cockman sont rassemblés en train de jouer.<br><br>
+    Tu incarnes le <strong>Policier Clarence</strong>. Évite les taxis jaunes, motos en mouvement et barrages ! Ramasse les caisses munitions (+25%) et tire <strong>2 fois</strong> sur chacun des 8 fuyards.
+  </p>
+  <button class="btn" id="start-btn">Lancer l'intervention</button>
+</div>
+
+<div class="overlay hidden" id="phase2-screen">
+  <h1 style="color:#e74c3c;">ALERTE ! ILS SE RELÈVENT !</h1>
+  <p>
+    Tu as neutralisé les 8 suspects, mais ils ont repris leurs esprits et sont tous derrière toi !<br><br>
+    <strong>Cours devant !</strong> Évite le trafic et ramasse les <strong>trousses de soin (+20% vie)</strong>. Chaque tir reçu te retire <strong>10 % de vie</strong>.
+  </p>
+  <button class="btn" id="phase2-btn" style="background:#e74c3c; color:#fff;">Fuir maintenant</button>
+</div>
+
+<div class="overlay hidden" id="gameover-screen">
+  <h1 id="go-title">Fin de la course</h1>
+  <p id="go-desc">Score final : 0 m</p>
+  <div id="leaderboard-box">
+    <h3>Meilleurs Scores — Bangui</h3>
+    <div id="leaderboard-list"></div>
+  </div>
+  <button class="btn" onclick="location.reload()">Rejouer</button>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+// --- MOTEUR AUDIO WEB AUDIO API ---
+class SoundFX {
+  constructor() {
+    this.ctx = null;
+    this.enabled = true;
+  }
+  init() {
+    if (!this.ctx) {
+      this.ctx = new (window.AudioContext || window.webkitAudioContext)();
+    }
+    if (this.ctx.state === "suspended") {
+      this.ctx.resume();
+    }
+  }
+  toggle() {
+    this.enabled = !this.enabled;
+    return this.enabled;
+  }
+  playGunshot(isEnemy = false) {
+    if (!this.enabled) return;
+    this.init();
+    const now = this.ctx.currentTime;
+    const bufferSize = this.ctx.sampleRate * 0.18;
+    const buffer = this.ctx.createBuffer(1, bufferSize, this.ctx.sampleRate);
+    const data = buffer.getChannelData(0);
+    for (let i = 0; i < bufferSize; i++) {
+      data[i] = (Math.random() * 2 - 1) * Math.exp(-i / (this.ctx.sampleRate * 0.04));
+    }
+    const noise = this.ctx.createBufferSource();
+    noise.buffer = buffer;
+
+    const filter = this.ctx.createBiquadFilter();
+    filter.type = "lowpass";
+    filter.frequency.setValueAtTime(isEnemy ? 950 : 1600, now);
+    filter.frequency.exponentialRampToValueAtTime(180, now + 0.16);
+
+    const gain = this.ctx.createGain();
+    gain.gain.setValueAtTime(0.45, now);
+    gain.gain.exponentialRampToValueAtTime(0.01, now + 0.17);
+
+    noise.connect(filter);
+    filter.connect(gain);
+    gain.connect(this.ctx.destination);
+    noise.start(now);
+  }
+  playSiren() {
+    if (!this.enabled) return;
+    this.init();
+    const now = this.ctx.currentTime;
+    const osc = this.ctx.createOscillator();
+    const gain = this.ctx.createGain();
+    osc.type = "sawtooth";
+    osc.frequency.setValueAtTime(620, now);
+    osc.frequency.linearRampToValueAtTime(880, now + 0.35);
+    osc.frequency.linearRampToValueAtTime(620, now + 0.7);
+    osc.frequency.linearRampToValueAtTime(880, now + 1.05);
+
+    gain.gain.setValueAtTime(0.14, now);
+    gain.gain.exponentialRampToValueAtTime(0.005, now + 1.15);
+
+    osc.connect(gain);
+    gain.connect(this.ctx.destination);
+    osc.start(now);
+    osc.stop(now + 1.15);
+  }
+  playPickup(isMedkit = false) {
+    if (!this.enabled) return;
+    this.init();
+    const now = this.ctx.currentTime;
+    const osc = this.ctx.createOscillator();
+    const gain = this.ctx.createGain();
+    osc.type = isMedkit ? "sine" : "triangle";
+    osc.frequency.setValueAtTime(isMedkit ? 440 : 520, now);
+    osc.frequency.setValueAtTime(isMedkit ? 660 : 780, now + 0.08);
+    if (isMedkit) osc.frequency.setValueAtTime(880, now + 0.16);
+    gain.gain.setValueAtTime(0.25, now);
+    gain.gain.exponentialRampToValueAtTime(0.01, now + 0.25);
+    osc.connect(gain);
+    gain.connect(this.ctx.destination);
+    osc.start(now);
+    osc.stop(now + 0.25);
+  }
+  playHit() {
+    if (!this.enabled) return;
+    this.init();
+    const now = this.ctx.currentTime;
+    const osc = this.ctx.createOscillator();
+    const gain = this.ctx.createGain();
+    osc.type = "sine";
+    osc.frequency.setValueAtTime(190, now);
+    osc.frequency.exponentialRampToValueAtTime(55, now + 0.18);
+    gain.gain.setValueAtTime(0.4, now);
+    gain.gain.exponentialRampToValueAtTime(0.01, now + 0.19);
+    osc.connect(gain);
+    gain.connect(this.ctx.destination);
+    osc.start(now);
+    osc.stop(now + 0.19);
+  }
+  playVehicleHorn(isCar = false) {
+    if (!this.enabled) return;
+    this.init();
+    const now = this.ctx.currentTime;
+    const osc = this.ctx.createOscillator();
+    const gain = this.ctx.createGain();
+    osc.type = isCar ? "sawtooth" : "square";
+    osc.frequency.setValueAtTime(isCar ? 240 : 340, now);
+    osc.frequency.setValueAtTime(isCar ? 210 : 325, now + 0.14);
+    gain.gain.setValueAtTime(0.13, now);
+    gain.gain.exponentialRampToValueAtTime(0.005, now + 0.32);
+    osc.connect(gain);
+    gain.connect(this.ctx.destination);
+    osc.start(now);
+    osc.stop(now + 0.32);
+  }
+  playJump() {
+    if (!this.enabled) return;
+    this.init();
+    const now = this.ctx.currentTime;
+    const osc = this.ctx.createOscillator();
+    const gain = this.ctx.createGain();
+    osc.type = "sine";
+    osc.frequency.setValueAtTime(240, now);
+    osc.frequency.exponentialRampToValueAtTime(520, now + 0.15);
+    gain.gain.setValueAtTime(0.18, now);
+    gain.gain.exponentialRampToValueAtTime(0.01, now + 0.16);
+    osc.connect(gain);
+    gain.connect(this.ctx.destination);
+    osc.start(now);
+    osc.stop(now + 0.16);
+  }
+}
+const sfx = new SoundFX();
+
+// --- TABLEAU DES MEILLEURS SCORES ---
+const STORAGE_KEY = "bangui_clarence_highscores_v1";
+function saveAndRenderScores(newDist, districtName, phaseReached) {
+  let scores = [];
+  try {
+    scores = JSON.parse(localStorage.getItem(STORAGE_KEY)) || [];
+  } catch (e) {
+    scores = [];
+  }
+  scores.push({
+    dist: Math.floor(newDist),
+    district: districtName,
+    phase: phaseReached
+  });
+  scores.sort((a, b) => b.dist - a.dist);
+  scores = scores.slice(0, 5);
+  try {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(scores));
+  } catch (e) {}
+
+  const listEl = document.getElementById("leaderboard-list");
+  listEl.innerHTML = scores.map((s, idx) => `
+    <div class="score-row">
+      <span><span class="score-rank">#${idx + 1}</span> ${s.district} (${s.phase})</span>
+      <strong>${s.dist} m</strong>
+    </div>
+  `).join("");
+}
+
+// --- DONNÉES DES PERSONNAGES & QUARTIERS ---
+const DELINQUENTS_DATA = [
+  { name: "Nabil", color: 0xe74c3c, lines: ["Aïe ! Clarence, laisse-nous tranquilles !", "Mbi tene na mo, je vais me venger !"] },
+  { name: "Yang-Man", color: 0x3498db, lines: ["Hé ! Tu tires sur Yang-Man comme ça ?!", "Kiri-kiri ! On va te rattraper !"] },
+  { name: "Gliford", color: 0x9b59b6, lines: ["Mon épaule ! Ce policier est fou !", "Attends que je me relève, Clarence !"] },
+  { name: "Yakaï", color: 0x1abc9c, lines: ["Yakaï ne tombe jamais pour rien !", "Mo bâa ! Tu vas courir aujourd'hui !"] },
+  { name: "Othi", color: 0xf39c12, lines: ["Arrête de tirer, on jouait juste !", "Othi arrive derrière toi, prépare-toi !"] },
+  { name: "Dops", color: 0xe67e22, lines: ["Wouah ! Il a vraiment sorti son arme !", "Dops n'oublie jamais une balle !"] },
+  { name: "Lu-mirant", color: 0x2ecc71, lines: ["Pardon chef, ne tire pas encore !", "Fini de rire, c'est ton tour de courir !"] },
+  { name: "Cockman", color: 0xecf0f1, lines: ["Cockman est touché, mais pas fini !", "Bangui est à nous, cours Clarence !"] }
+];
+
+const DISTRICTS = [
+  { name: "GOLF", dist: 0, sky: 0x87ceeb, fog: 0xd9a773, ground: 0x9c5a3c },
+  { name: "PETEVO", dist: 250, sky: 0x7fb3d5, fog: 0xc98a5b, ground: 0x8e4e32 },
+  { name: "100 LOGEMENTS", dist: 500, sky: 0xf5b041, fog: 0xd98850, ground: 0x87482d },
+  { name: "DAMALA", dist: 800, sky: 0xeb984e, fog: 0xc06c40, ground: 0x7d3f25 },
+  { name: "BIMBO", dist: 1150, sky: 0x5dade2, fog: 0xa3c1ad, ground: 0x6e4730 },
+  { name: "VODAS-CITY", dist: 1500, sky: 0x2e4053, fog: 0x5d6d7e, ground: 0x563826 },
+  { name: "PK16", dist: 1900, sky: 0x1b2631, fog: 0x34495e, ground: 0x4a2f1d }
+];
+
+let scene, camera, renderer;
+let player, enemies = [], obstacles = [], ammoBoxes = [], medkits = [], bullets = [], scenery = [];
+let gameState = "INTRO";
+let lane = 0;
+const LANE_WIDTH = 2.6;
+let velocityY = 0, isJumping = false, isSliding = false, slideTimer = 0;
+let distance = 0, speed = 22;
+let ammo = 0, hp = 100, downedCount = 0;
+let currentDistrictIdx = 0;
+let enemyShootTimer = 0;
+let clock = new THREE.Clock();
+let roadMesh;
+
+function init() {
+  scene = new THREE.Scene();
+  scene.background = new THREE.Color(DISTRICTS[0].sky);
+  scene.fog = new THREE.FogExp2(DISTRICTS[0].fog, 0.014);
+
+  camera = new THREE.PerspectiveCamera(60, window.innerWidth / window.innerHeight, 0.1, 200);
+  camera.position.set(0, 5.2, 10);
+  camera.lookAt(0, 1.5, -8);
+
+  renderer = new THREE.WebGLRenderer({ antialias: true });
+  renderer.setSize(window.innerWidth, window.innerHeight);
+  renderer.shadowMap.enabled = true;
+  document.getElementById("game-container").appendChild(renderer.domElement);
+
+  const hemiLight = new THREE.HemisphereLight(0xfff5e4, 0x6e3b23, 0.85);
+  scene.add(hemiLight);
+
+  const dirLight = new THREE.DirectionalLight(0xfff0d4, 1.1);
+  dirLight.position.set(18, 30, 15);
+  dirLight.castShadow = true;
+  dirLight.shadow.mapSize.set(1024, 1024);
+  Object.assign(dirLight.shadow.camera, { left: -30, right: 30, top: 40, bottom: -40, far: 100 });
+  scene.add(dirLight);
+
+  createEnvironment();
+  createMountainSign();
+  createPlayer();
+  spawnDelinquents();
+
+  window.addEventListener("resize", onResize);
+  setupControls();
+  animate();
+}
+
+function createEnvironment() {
+  const roadGeo = new THREE.PlaneGeometry(11, 400);
+  const roadMat = new THREE.MeshStandardMaterial({ color: DISTRICTS[0].ground, roughness: 0.9 });
+  roadMesh = new THREE.Mesh(roadGeo, roadMat);
+  roadMesh.rotation.x = -Math.PI / 2;
+  roadMesh.position.z = -150;
+  roadMesh.receiveShadow = true;
+  scene.add(roadMesh);
+
+  const sideGeo = new THREE.PlaneGeometry(120, 400);
+  const sideMat = new THREE.MeshStandardMaterial({ color: 0x4d6b3c, roughness: 1 });
+  const sideMesh = new THREE.Mesh(sideGeo, sideMat);
+  sideMesh.rotation.x = -Math.PI / 2;
+  sideMesh.position.set(0, -0.05, -150);
+  scene.add(sideMesh);
+
+  for (let i = 0; i < 40; i++) {
+    spawnSceneryItem(-i * 9);
+  }
+}
+
+function createMountainSign() {
+  const mountGeo = new THREE.ConeGeometry(55, 34, 7);
+  const mountMat = new THREE.MeshStandardMaterial({ color: 0x3b5e36, roughness: 0.95 });
+  const mountain = new THREE.Mesh(mountGeo, mountMat);
+  mountain.position.set(0, 14, -135);
+  scene.add(mountain);
+
+  const canvas = document.createElement("canvas");
+  canvas.width = 1024;
+  canvas.height = 192;
+  const ctx = canvas.getContext("2d");
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+  ctx.font = "900 68px Arial Black, sans-serif";
+  ctx.textAlign = "center";
+  ctx.fillStyle = "#ffffff";
+  ctx.strokeStyle = "#111111";
+  ctx.lineWidth = 10;
+  ctx.strokeText("BANGUI LA COQUETTE", 512, 115);
+  ctx.fillText("BANGUI LA COQUETTE", 512, 115);
+
+  const tex = new THREE.CanvasTexture(canvas);
+  const signMat = new THREE.MeshBasicMaterial({ map: tex, transparent: true, fog: false });
+  const signGeo = new THREE.PlaneGeometry(58, 11);
+  const signMesh = new THREE.Mesh(signGeo, signMat);
+  signMesh.position.set(0, 17, -102);
+  scene.add(signMesh);
+}
+
+function spawnSceneryItem(zPos) {
+  const side = Math.random() > 0.5 ? 1 : -1;
+  const xPos = side * (8.5 + Math.random() * 8);
+  const group = new THREE.Group();
+
+  if (Math.random() > 0.35) {
+    const h = 3 + Math.random() * 4;
+    const w = 4 + Math.random() * 3;
+    const colors = [0xd4a373, 0xccd5ae, 0xe9edc9, 0xbc6c25, 0xadb5bd];
+    const mat = new THREE.MeshStandardMaterial({ color: colors[Math.floor(Math.random() * colors.length)] });
+    const house = new THREE.Mesh(new THREE.BoxGeometry(w, h, 4.5), mat);
+    house.position.y = h / 2;
+    group.add(house);
+
+    const roof = new THREE.Mesh(
+      new THREE.BoxGeometry(w + 0.4, 0.3, 4.9),
+      new THREE.MeshStandardMaterial({ color: 0x7f8c8d, metalness: 0.5 })
+    );
+    roof.position.y = h + 0.15;
+    group.add(roof);
+  } else {
+    const trunk = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.25, 0.35, 3),
+      new THREE.MeshStandardMaterial({ color: 0x5c4033 })
+    );
+    trunk.position.y = 1.5;
+    const leaves = new THREE.Mesh(
+      new THREE.DodecahedronGeometry(1.8),
+      new THREE.MeshStandardMaterial({ color: 0x2d6a4f })
+    );
+    leaves.position.y = 3.8;
+    group.add(trunk, leaves);
+  }
+
+  group.position.set(xPos, 0, zPos);
+  scene.add(group);
+  scenery.push(group);
+}
+
+function buildHumanoid(shirtColor, isCop = false) {
+  const group = new THREE.Group();
+
+  const torso = new THREE.Mesh(
+    new THREE.BoxGeometry(0.75, 1.0, 0.42),
+    new THREE.MeshStandardMaterial({ color: isCop ? 0x1b365d : shirtColor })
+  );
+  torso.position.y = 1.35;
+  group.add(torso);
+
+  const head = new THREE.Mesh(
+    new THREE.SphereGeometry(0.28, 12, 12),
+    new THREE.MeshStandardMaterial({ color: 0x4a2e1b })
+  );
+  head.position.y = 2.12;
+  group.add(head);
+
+  if (isCop) {
+    const cap = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.3, 0.3, 0.16, 12),
+      new THREE.MeshStandardMaterial({ color: 0x10203a })
+    );
+    cap.position.y = 2.36;
+    group.add(cap);
+  }
+
+  const legMat = new THREE.MeshStandardMaterial({ color: isCop ? 0x10203a : 0x2c3e50 });
+  const legL = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.85, 0.3), legMat);
+  legL.position.set(-0.2, 0.42, 0);
+  const legR = legL.clone();
+  legR.position.x = 0.2;
+  group.add(legL, legR);
+
+  group.userData = { legL, legR };
+  return group;
+}
+
+function createNameTag(text) {
+  const canvas = document.createElement("canvas");
+  canvas.width = 256;
+  canvas.height = 64;
+  const ctx = canvas.getContext("2d");
+  ctx.font = "bold 30px Arial";
+  ctx.textAlign = "center";
+  ctx.fillStyle = "#ffeb3b";
+  ctx.strokeStyle = "#000";
+  ctx.lineWidth = 5;
+  ctx.strokeText(text, 128, 42);
+  ctx.fillText(text, 128, 42);
+
+  const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(canvas) }));
+  sprite.scale.set(2.2, 0.55, 1);
+  sprite.position.y = 2.75;
+  return sprite;
+}
+
+function createPlayer() {
+  player = buildHumanoid(0x1b365d, true);
+  player.add(createNameTag("CLARENCE"));
+  player.position.set(0, 0, 2);
+  scene.add(player);
+}
+
+function spawnDelinquents() {
+  DELINQUENTS_DATA.forEach((d, idx) => {
+    const mesh = buildHumanoid(d.color, false);
+    mesh.add(createNameTag(d.name));
+    const eLane = (idx % 3) - 1;
+    const angle = (idx / DELINQUENTS_DATA.length) * Math.PI * 2;
+    mesh.position.set(Math.cos(angle) * 2.2, 0, -7 + Math.sin(angle) * 1.5);
+    scene.add(mesh);
+
+    enemies.push({
+      ...d,
+      mesh,
+      lane: eLane,
+      hits: 0,
+      downed: false,
+      lineToggle: 0,
+      zOffset: -14 - idx * 3.2
+    });
+  });
+}
+
+// --- OBSTACLES & TRAFIC EN MOUVEMENT ---
+function buildObstacleMesh(typeChoice) {
+  const group = new THREE.Group();
+  if (typeChoice === "taxi") {
+    // Taxi jaune de Bangui en mouvement
+    const chassis = new THREE.Mesh(
+      new THREE.BoxGeometry(1.75, 0.85, 3.6),
+      new THREE.MeshStandardMaterial({ color: 0xf1c40f, roughness: 0.4 })
+    );
+    chassis.position.y = 0.65;
+    const cabin = new THREE.Mesh(
+      new THREE.BoxGeometry(1.5, 0.65, 1.9),
+      new THREE.MeshStandardMaterial({ color: 0xf39c12 })
+    );
+    cabin.position.set(0, 1.35, -0.1);
+    const roofSign = new THREE.Mesh(
+      new THREE.BoxGeometry(0.65, 0.22, 0.3),
+      new THREE.MeshBasicMaterial({ color: 0xffffff })
+    );
+    roofSign.position.set(0, 1.75, 0.1);
+
+    const wheelGeo = new THREE.CylinderGeometry(0.35, 0.35, 0.25, 12);
+    const wheelMat = new THREE.MeshStandardMaterial({ color: 0x111111 });
+    const positions = [[-0.85, 0.35, 1.1], [0.85, 0.35, 1.1], [-0.85, 0.35, -1.1], [0.85, 0.35, -1.1]];
+    positions.forEach(([wx, wy, wz]) => {
+      const w = new THREE.Mesh(wheelGeo, wheelMat);
+      w.rotation.z = Math.PI / 2;
+      w.position.set(wx, wy, wz);
+      group.add(w);
+    });
+    group.add(chassis, cabin, roofSign);
+    group.userData = { kind: "taxi", extraSpeed: 11, honked: false };
+  } else if (typeChoice === "moto") {
+    // Moto-taxi en mouvement
+    const body = new THREE.Mesh(
+      new THREE.BoxGeometry(0.75, 0.85, 2.0),
+      new THREE.MeshStandardMaterial({ color: 0xd35400 })
+    );
+    body.position.y = 0.65;
+    const rider = new THREE.Mesh(
+      new THREE.BoxGeometry(0.55, 0.85, 0.45),
+      new THREE.MeshStandardMaterial({ color: 0x2980b9 })
+    );
+    rider.position.set(0, 1.25, -0.1);
+    const wheelF = new THREE.Mesh(new THREE.CylinderGeometry(0.38, 0.38, 0.25, 12), new THREE.MeshStandardMaterial({ color: 0x111111 }));
+    wheelF.rotation.z = Math.PI / 2;
+    wheelF.position.set(0, 0.38, 0.75);
+    const wheelB = wheelF.clone();
+    wheelB.position.z = -0.75;
+    group.add(body, rider, wheelF, wheelB);
+    group.userData = { kind: "moto", extraSpeed: 8, honked: false };
+  } else {
+    // Barrage haut (il faut glisser dessous)
+    const postL = new THREE.Mesh(new THREE.BoxGeometry(0.25, 2.4, 0.25), new THREE.MeshStandardMaterial({ color: 0x7f8c8d }));
+    postL.position.set(-0.9, 1.2, 0);
+    const postR = postL.clone();
+    postR.position.x = 0.9;
+    const bar = new THREE.Mesh(new THREE.BoxGeometry(2.1, 0.45, 0.3), new THREE.MeshStandardMaterial({ color: 0xc0392b }));
+    bar.position.set(0, 1.85, 0);
+    group.add(postL, postR, bar);
+    group.userData = { kind: "slide", extraSpeed: 0, honked: false };
+  }
+  return group;
+}
+
+function spawnObstacle(zPos) {
+  const obsLane = Math.floor(Math.random() * 3) - 1;
+  const r = Math.random();
+  const typeChoice = r < 0.35 ? "taxi" : (r < 0.72 ? "moto" : "slide");
+  const group = buildObstacleMesh(typeChoice);
+  group.userData.lane = obsLane;
+  group.position.set(obsLane * LANE_WIDTH, 0, zPos);
+  scene.add(group);
+  obstacles.push(group);
+}
+
+function spawnAmmoBox(zPos) {
+  const bLane = Math.floor(Math.random() * 3) - 1;
+  const box = new THREE.Mesh(
+    new THREE.BoxGeometry(0.95, 0.95, 0.95),
+    new THREE.MeshStandardMaterial({ color: 0xf1c40f, emissive: 0x7d6608 })
+  );
+  box.position.set(bLane * LANE_WIDTH, 0.7, zPos);
+  box.userData = { lane: bLane };
+  scene.add(box);
+  ammoBoxes.push(box);
+}
+
+// --- TROUSSES DE SOIN (PHASE 2) ---
+function spawnMedkit(zPos) {
+  const mLane = Math.floor(Math.random() * 3) - 1;
+  const group = new THREE.Group();
+  const box = new THREE.Mesh(
+    new THREE.BoxGeometry(0.95, 0.85, 0.95),
+    new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: 0x1e8449 })
+  );
+  const crossH = new THREE.Mesh(
+    new THREE.BoxGeometry(0.65, 0.2, 1.02),
+    new THREE.MeshBasicMaterial({ color: 0x2ecc71 })
+  );
+  const crossV = new THREE.Mesh(
+    new THREE.BoxGeometry(0.2, 0.65, 1.02),
+    new THREE.MeshBasicMaterial({ color: 0x2ecc71 })
+  );
+  group.add(box, crossH, crossV);
+  group.position.set(mLane * LANE_WIDTH, 0.75, zPos);
+  group.userData = { lane: mLane };
+  scene.add(group);
+  medkits.push(group);
+}
+
+let dialogueTimeout;
+function showDialogue(speaker, text) {
+  const box = document.getElementById("dialogue-box");
+  document.getElementById("dialogue-speaker").textContent = speaker;
+  document.getElementById("dialogue-text").textContent = text;
+  box.classList.add("show");
+  clearTimeout(dialogueTimeout);
+  dialogueTimeout = setTimeout(() => box.classList.remove("show"), 3200);
+}
+
+function setupControls() {
+  const soundBtn = document.getElementById("sound-toggle");
+  soundBtn.onclick = () => {
+    const active = sfx.toggle();
+    soundBtn.textContent = active ? "Son : ON" : "Son : OFF";
+  };
+
+  document.getElementById("start-btn").onclick = () => {
+    sfx.init();
+    sfx.playSiren();
+    document.getElementById("start-screen").classList.add("hidden");
+    gameState = "PHASE1";
+    document.getElementById("shoot-btn").style.display = "flex";
+    showDialogue("Clarence", "Qu'est-ce que vous foutez là, bande de délinquants ?! Halte !");
+    setTimeout(() => {
+      showDialogue("Nabil & Co", "C'est le policier Clarence ! Courez, il a sorti son arme !");
+    }, 2400);
+
+    for (let i = 1; i <= 12; i++) {
+      spawnObstacle(-i * 25 - 22);
+      if (i % 2 === 0) spawnAmmoBox(-i * 25 - 12);
+    }
+  };
+
+  document.getElementById("phase2-btn").onclick = () => {
+    sfx.playSiren();
+    document.getElementById("phase2-screen").classList.add("hidden");
+    startPhase2();
+  };
+
+  document.getElementById("shoot-btn").onclick = shootBullet;
+
+  window.addEventListener("keydown", (e) => {
+    if (e.code === "ArrowLeft" || e.code === "KeyA") moveLane(-1);
+    if (e.code === "ArrowRight" || e.code === "KeyD") moveLane(1);
+    if (e.code === "ArrowUp" || e.code === "KeyW") jump();
+    if (e.code === "ArrowDown" || e.code === "KeyS") slide();
+    if (e.code === "Space") shootBullet();
+  });
+
+  let touchStartX = 0, touchStartY = 0, swipeId = null;
+  window.addEventListener("touchstart", (e) => {
+    const t = e.changedTouches[0];
+    if (swipeId !== null || t.target.closest("button")) return;
+    swipeId = t.identifier;
+    touchStartX = t.clientX;
+    touchStartY = t.clientY;
+  });
+  window.addEventListener("touchcancel", () => { swipeId = null; });
+  window.addEventListener("touchend", (e) => {
+    const t = Array.from(e.changedTouches).find((c) => c.identifier === swipeId);
+    if (!t) return;
+    swipeId = null;
+    const dx = t.clientX - touchStartX;
+    const dy = t.clientY - touchStartY;
+    if (Math.abs(dx) > Math.abs(dy)) {
+      if (dx > 30) moveLane(1);
+      else if (dx < -30) moveLane(-1);
+    } else {
+      if (dy < -30) jump();
+      else if (dy > 30) slide();
+    }
+  });
+}
+
+function moveLane(dir) {
+  if (gameState !== "PHASE1" && gameState !== "PHASE2") return;
+  lane = Math.max(-1, Math.min(1, lane + dir));
+}
+
+function jump() {
+  if ((gameState !== "PHASE1" && gameState !== "PHASE2") || isJumping) return;
+  isJumping = true;
+  velocityY = 12.8;
+  isSliding = false;
+  player.scale.y = 1;
+  sfx.playJump();
+}
+
+function slide() {
+  if ((gameState !== "PHASE1" && gameState !== "PHASE2") || isJumping) return;
+  isSliding = true;
+  slideTimer = 0.65;
+  player.scale.y = 0.5;
+}
+
+function shootBullet() {
+  if (gameState !== "PHASE1") return;
+  if (ammo < 12.5) {
+    showDialogue("Clarence", "Plus de munitions ! Ramasse une caisse jaune sur la route !");
+    return;
+  }
+  ammo = Math.max(0, ammo - 12.5);
+  updateHUD();
+  sfx.playGunshot(false);
+
+  const b = new THREE.Mesh(
+    new THREE.SphereGeometry(0.18, 8, 8),
+    new THREE.MeshBasicMaterial({ color: 0x00ffff })
+  );
+  b.position.set(player.position.x, 1.4, player.position.z - 0.8);
+  b.userData = { fromPlayer: true };
+  scene.add(b);
+  bullets.push(b);
+}
+
+function triggerPhase2Pause() {
+  if (gameState !== "PHASE1") return;
+  gameState = "PHASE2_PAUSE";
+  document.getElementById("shoot-btn").style.display = "none";
+  document.getElementById("phase2-screen").classList.remove("hidden");
+}
+
+function startPhase2() {
+  gameState = "PHASE2";
+  hp = 100;
+  obstacles.forEach((obs, i) => { obs.position.z = -60 - i * 25; obs.userData.honked = false; });
+  bullets.forEach((b) => scene.remove(b));
+  bullets.length = 0;
+  enemyShootTimer = 0;
+  document.getElementById("phase-label").textContent = "PHASE 2 : FUIS !";
+  document.getElementById("phase-label").style.color = "#e74c3c";
+  document.getElementById("target-count").textContent = "Poursuivants : 8";
+  document.getElementById("gauge-title").textContent = "VIE CLARENCE";
+  document.getElementById("ammo-bar").parentElement.style.display = "none";
+  document.getElementById("hp-wrap").style.display = "block";
+  updateHUD();
+
+  // Cacher les caisses de munitions et faire apparaître les trousses de soin
+  ammoBoxes.forEach((box) => { box.visible = false; });
+  for (let i = 1; i <= 5; i++) {
+    spawnMedkit(-i * 55 - 30);
+  }
+
+  enemies.forEach((e, idx) => {
+    e.downed = false;
+    e.mesh.rotation.x = 0;
+    const eLane = (idx % 3) - 1;
+    e.lane = eLane;
+    e.mesh.position.set(eLane * LANE_WIDTH, 0, 6.2 + Math.floor(idx / 3) * 1.4);
+  });
+
+  camera.position.set(0, 6.4, 12.5);
+  camera.lookAt(0, 1.2, -4);
+
+  showDialogue("Cockman", "C'est fini pour toi Clarence ! Tirez sur lui !");
+}
+
+function checkDistrictChange() {
+  let i = DISTRICTS.length - 1;
+  while (i > 0 && distance < DISTRICTS[i].dist) i--;
+  if (i === currentDistrictIdx) return;
+  currentDistrictIdx = i;
+  const d = DISTRICTS[i];
+  document.getElementById("district-banner").textContent = `QUARTIER : ${d.name} — BANGUI`;
+  scene.background.setHex(d.sky);
+  scene.fog.color.setHex(d.fog);
+  roadMesh.material.color.setHex(d.ground);
+}
+
+function updateHUD() {
+  document.getElementById("dist-val").textContent = Math.floor(distance);
+  if (gameState === "PHASE1") {
+    document.getElementById("target-count").textContent = `Cibles : ${downedCount} / 8`;
+    document.getElementById("gauge-val").textContent = `${Math.round(ammo)} %`;
+    document.getElementById("ammo-bar").style.width = `${ammo}%`;
+  } else if (gameState === "PHASE2") {
+    document.getElementById("gauge-val").textContent = `${hp} %`;
+    document.getElementById("hp-bar").style.width = `${hp}%`;
+    document.getElementById("hp-bar").style.background = hp > 40 ? "#2ecc71" : "#e74c3c";
+  }
+}
+
+function endGame(title, desc) {
+  if (gameState === "GAMEOVER") return;
+  const phaseLabel = gameState === "PHASE2" ? "Phase 2" : "Phase 1";
+  gameState = "GAMEOVER";
+  sfx.playHit();
+  document.getElementById("shoot-btn").style.display = "none";
+  document.getElementById("go-title").textContent = title;
+  document.getElementById("go-desc").textContent = desc;
+  saveAndRenderScores(distance, DISTRICTS[currentDistrictIdx].name, phaseLabel);
+  document.getElementById("gameover-screen").classList.remove("hidden");
+}
+
+function animate() {
+  requestAnimationFrame(animate);
+  const dt = Math.min(clock.getDelta(), 0.05);
+  const time = clock.getElapsedTime();
+
+  if (gameState === "PHASE1" || gameState === "PHASE2") {
+    distance += speed * dt * 0.5;
+    speed = Math.min(34, speed + dt * 0.15);
+    checkDistrictChange();
+    updateHUD();
+
+    const targetX = lane * LANE_WIDTH;
+    player.position.x += (targetX - player.position.x) * 12 * dt;
+
+    if (isJumping) {
+      player.position.y += velocityY * dt;
+      velocityY -= 32 * dt;
+      if (player.position.y <= 0) {
+        player.position.y = 0;
+        isJumping = false;
+      }
+    }
+    if (isSliding) {
+      slideTimer -= dt;
+      if (slideTimer <= 0) {
+        isSliding = false;
+        player.scale.y = 1;
+      }
+    }
+
+    player.userData.legL.rotation.x = Math.sin(time * 16) * 0.7;
+    player.userData.legR.rotation.x = -Math.sin(time * 16) * 0.7;
+
+    scenery.forEach((s) => {
+      s.position.z += speed * dt;
+      if (s.position.z > 15) s.position.z -= 360;
+    });
+
+    // Obstacles & véhicules en mouvement
+    obstacles.forEach((obs) => {
+      const moveSpeed = speed + (obs.userData.extraSpeed || 0);
+      obs.position.z += moveSpeed * dt;
+
+      if ((obs.userData.kind === "moto" || obs.userData.kind === "taxi") && !obs.userData.honked && obs.position.z > -22 && obs.position.z < -14) {
+        obs.userData.honked = true;
+        if (Math.random() < 0.5) sfx.playVehicleHorn(obs.userData.kind === "taxi");
+      }
+
+      if (obs.position.z > 14) {
+        obs.position.z = -250 - Math.random() * 45;
+        const newLane = Math.floor(Math.random() * 3) - 1;
+        obs.userData.lane = newLane;
+        obs.userData.honked = false;
+        obs.position.x = newLane * LANE_WIDTH;
+      }
+
+      const zHitRange = obs.userData.kind === "taxi" ? 1.75 : 0.9;
+      if (gameState !== "GAMEOVER" && Math.abs(obs.position.z - player.position.z) < zHitRange && Math.abs(obs.position.x - player.position.x) < 0.95) {
+        if (obs.userData.kind === "taxi" && player.position.y < 1.55) {
+          endGame("Percuté par un taxi jaune !", `Tu as parcouru ${Math.floor(distance)} m dans Bangui.`);
+        } else if (obs.userData.kind === "moto" && player.position.y < 1.15) {
+          endGame("Percuté par une moto-taxi !", `Tu as parcouru ${Math.floor(distance)} m dans Bangui.`);
+        } else if (obs.userData.kind === "slide" && !isSliding) {
+          endGame("Obstacle heurté !", `Il fallait glisser sous le barrage ! Distance : ${Math.floor(distance)} m.`);
+        }
+      }
+    });
+
+    // Caisses munitions (Phase 1)
+    if (gameState === "PHASE1") {
+      ammoBoxes.forEach((box) => {
+        box.rotation.y += 2.5 * dt;
+        box.position.z += speed * dt;
+        if (box.position.z > 14) {
+          box.position.z = -220 - Math.random() * 50;
+          const newLane = Math.floor(Math.random() * 3) - 1;
+          box.userData.lane = newLane;
+          box.position.x = newLane * LANE_WIDTH;
+        }
+
+        if (Math.abs(box.position.z - player.position.z) < 1.1 && Math.abs(box.position.x - player.position.x) < 1.1) {
+          ammo = Math.min(100, ammo + 25);
+          sfx.playPickup(false);
+          updateHUD();
+          box.position.z = -250 - Math.random() * 40;
+        }
+      });
+    }
+
+    // Trousses de soin (Phase 2)
+    if (gameState === "PHASE2") {
+      medkits.forEach((kit) => {
+        kit.rotation.y += 2.8 * dt;
+        kit.position.z += speed * dt;
+        if (kit.position.z > 14) {
+          kit.position.z = -240 - Math.random() * 60;
+          const newLane = Math.floor(Math.random() * 3) - 1;
+          kit.userData.lane = newLane;
+          kit.position.x = newLane * LANE_WIDTH;
+        }
+
+        if (Math.abs(kit.position.z - player.position.z) < 1.1 && Math.abs(kit.position.x - player.position.x) < 1.1) {
+          hp = Math.min(100, hp + 20);
+          sfx.playPickup(true);
+          updateHUD();
+          showDialogue("Clarence", "Trousse de secours récupérée ! (+20% Vie)");
+          kit.position.z = -260 - Math.random() * 50;
+        }
+      });
+    }
+
+    enemies.forEach((e, idx) => {
+      if (gameState === "PHASE1") {
+        if (!e.downed) {
+          e.mesh.userData.legL.rotation.x = Math.sin(time * 16 + idx) * 0.7;
+          e.mesh.userData.legR.rotation.x = -Math.sin(time * 16 + idx) * 0.7;
+          if (Math.random() < 0.015) e.lane = Math.floor(Math.random() * 3) - 1;
+          e.mesh.position.x += (e.lane * LANE_WIDTH - e.mesh.position.x) * 5 * dt;
+          e.mesh.position.z = e.zOffset + Math.sin(time * 2 + idx) * 1.5;
+        } else {
+          e.mesh.position.z += speed * dt;
+        }
+      } else if (gameState === "PHASE2") {
+        e.mesh.userData.legL.rotation.x = Math.sin(time * 18 + idx) * 0.8;
+        e.mesh.userData.legR.rotation.x = -Math.sin(time * 18 + idx) * 0.8;
+        if (Math.random() < 0.02) e.lane = Math.floor(Math.random() * 3) - 1;
+        e.mesh.position.x += (e.lane * LANE_WIDTH - e.mesh.position.x) * 6 * dt;
+      }
+    });
+
+    if (gameState === "PHASE2") {
+      enemyShootTimer += dt;
+      if (enemyShootTimer > 1.35) {
+        enemyShootTimer = 0;
+        sfx.playGunshot(true);
+        const shooter = enemies[Math.floor(Math.random() * enemies.length)];
+        const b = new THREE.Mesh(
+          new THREE.SphereGeometry(0.2, 8, 8),
+          new THREE.MeshBasicMaterial({ color: 0xff3b30 })
+        );
+        b.position.set(shooter.mesh.position.x, 1.3, shooter.mesh.position.z - 0.6);
+        b.userData = { fromPlayer: false, shooter };
+        scene.add(b);
+        bullets.push(b);
+      }
+    }
+
+    for (let i = bullets.length - 1; i >= 0; i--) {
+      const b = bullets[i];
+      if (b.userData.fromPlayer) {
+        b.position.z -= 55 * dt;
+        let hit = false;
+        for (const e of enemies) {
+          if (!e.downed && Math.abs(b.position.z - e.mesh.position.z) < 1.2 && Math.abs(b.position.x - e.mesh.position.x) < 1.1) {
+            e.hits++;
+            sfx.playHit();
+            const line = e.lines[e.lineToggle % 2];
+            e.lineToggle++;
+            showDialogue(e.name, line);
+
+            if (e.hits >= 2) {
+              e.downed = true;
+              e.mesh.rotation.x = -Math.PI / 2;
+              e.mesh.position.y = 0.3;
+              downedCount++;
+              updateHUD();
+              if (downedCount >= 8) {
+                setTimeout(triggerPhase2Pause, 600);
+              }
+            }
+            hit = true;
+            break;
+          }
+        }
+        if (hit || b.position.z < -60) {
+          scene.remove(b);
+          bullets.splice(i, 1);
+        }
+      } else {
+        b.position.z -= 22 * dt;
+        if (Math.abs(b.position.z - player.position.z) < 0.8 && Math.abs(b.position.x - player.position.x) < 0.85 && player.position.y < 1.2) {
+          hp = Math.max(0, hp - 10);
+          sfx.playHit();
+          updateHUD();
+          const s = b.userData.shooter;
+          const line = s.lines[s.lineToggle % 2];
+          s.lineToggle++;
+          showDialogue(s.name, line);
+          scene.remove(b);
+          bullets.splice(i, 1);
+
+          if (hp <= 0) {
+            endGame("Clarence est tombé (0% Vie)", `Tu as résisté sur ${Math.floor(distance)} m à travers Bangui !`);
+          }
+          continue;
+        }
+        if (b.position.z < -20) {
+          scene.remove(b);
+          bullets.splice(i, 1);
+        }
+      }
+    }
+  }
+
+  scene.traverse((o) => {
+    if (o.isMesh && o.geometry.type !== "PlaneGeometry" && o.geometry.type !== "ConeGeometry") o.castShadow = true;
+  });
+  renderer.render(scene, camera);
+}
+
+function onResize() {
+  camera.aspect = window.innerWidth / window.innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(window.innerWidth, window.innerHeight);
+}
+
+init();
+</script>
+</body>
+</html>
